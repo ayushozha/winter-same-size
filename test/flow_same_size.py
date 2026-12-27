@@ -1,0 +1,61 @@
+from playwright.sync_api import expect
+import csv
+
+def run(p,narrow,snap,out):
+    q=p.locator
+    def hit(n):q('#'+n).click()
+    def shoot(name,marks=None):
+        p.evaluate('scrollTo(0,0)')
+        snap(name,marks or {'headline':'#heading'})
+    def read(button):
+        with p.expect_download() as d: hit(button)
+        with open(d.value.path(),encoding='utf8') as f:return list(csv.reader(f))
+    expect(q('#test')).to_be_disabled()
+    shoot('question',{'left':'.term:first-child','a':'#guess0','go':'#test'})
+    hit('guess0')
+    shoot('selected')
+    hit('test')
+    expect(q('#together')).to_be_disabled()
+    expect(q('#status')).to_contain_text('red edge')
+    expect(q('.sub')).to_contain_text('smaller')
+    markers={'ruler':'#bars','more':'#more','status':'#status','join':'#together'}
+    shoot('quarters',markers)
+    hit('more')
+    expect(q('#status')).to_contain_text('Neither')
+    shoot('fifths')
+    hit('more')
+    expect(q('#number')).to_have_text('6')
+    expect(q('#together')).to_be_enabled()
+    shoot('sixths',markers)
+    hit('together')
+    expect(q('.total .readout')).to_have_text('5 / 6')
+    shoot('joined',{'b':'#reason1','a':'#reason0','sum':'.total','text':'#status'})
+    hit('reason0')
+    expect(q('#next')).to_have_count(0)
+    shoot('retry')
+    hit('reason1')
+    expect(q('#next')).to_be_visible()
+    shoot('correct',{'b':'#reason1','next':'#next','text':'#status'})
+    hit('notes')
+    assert read('downloadNotes')[1]==['1','1/2','1/3','2/5','6','3','2','5/6']
+    hit('close')
+    p.reload()
+    expect(q('#page')).to_have_text('Lesson 2 of 5')
+    shoot('second')
+    for parts,guess,reason in [(4,2,0),(12,0,2),(20,0,1),(8,1,0)]:
+        p.keyboard.press('abc'[guess]);hit('test')
+        q('#parts').fill(str(parts));hit('together')
+        p.keyboard.press('abc'[reason]);hit('next')
+    expect(q('tbody tr')).to_have_count(5)
+    shoot('report',{'table':'table','save':'#download'})
+    rows=read('download')
+    assert len(rows)==6 and [r[-1] for r in rows[1:]]==['5/6','3/4','5/6','13/20','5/8']
+    p.reload()
+    hit('restart');hit('close')
+    expect(q('#download')).to_be_visible()
+    hit('restart');hit('confirm')
+    expect(q('#test')).to_be_disabled()
+    hit('guess1');hit('test');q('#parts').fill('12');hit('together')
+    expect(q('.total .readout')).to_have_text('10 / 12')
+    expect(q('.sub')).to_contain_text('= 5/6')
+    shoot('twelfths')
